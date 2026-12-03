@@ -45,7 +45,7 @@ import { OverflowMenu } from '../common/OverflowMenu'
 import { useToast } from '../common/Toast'
 import { useConfirm } from '../common/useConfirm'
 import { AutoSettingsCard, ReviewCard, StateText } from './AutoReportParts'
-import { draftTitle, KIND_LABEL, kstDateTime, kstShort, reportEditRule, reportState, targetMonth } from './autoReportState'
+import { autoDirectSendable, draftTitle, KIND_LABEL, kstDateTime, kstShort, reportEditRule, reportState, targetMonth } from './autoReportState'
 import { ReportInfoModal } from './ReportInfoModal'
 
 /** mint-server#228 — 관리 › 외부전달 › 이메일 보고서 (Design 시안 02~06, 승인 2026-11-03). */
@@ -178,6 +178,7 @@ export function EmailReportsPanel({ tabs }: { tabs: ReactNode }) {
                   : editionNames.get(selectedReport?.edition_id ?? '') ?? ''
               }
               activeRecipients={status.data?.active_recipients ?? 0}
+              schedulerOff={autoSettings.data?.scheduler_enabled === false}
               scheduledFor={selected?.kind === 'generation' && autoSettings.data ? autoSettings.data.next.send_at : null}
               onSendNow={() => setSendNow((n) => n + 1)}
               onSelectReport={() => setSelectedKey(null)}
@@ -1006,7 +1007,7 @@ function SendCard({
   // #232 §6-1: an auto draft can be sent by hand only after its deadline (expired), with the
   // content hash of the preview the admin reviewed.
   const autoDraft = report?.origin === 'auto'
-  const directSendable = !autoDraft || report?.review_status === 'expired'
+  const directSendable = !autoDraft || (report ? autoDirectSendable(report) : false)
   const mailPreview = useQuery({
     queryKey: ['delivery-preview', report?.id],
     queryFn: () => getMailPreview(report!.id),
@@ -1024,7 +1025,10 @@ function SendCard({
     onSuccess: (started) => {
       setConfirmPreview(null)
       setRunningId(started.batch_id)
-      void qc.invalidateQueries({ queryKey: ['delivery-batches'] })
+      // #244: a pending draft sent by hand is recorded as approved.
+      for (const key of ['delivery-batches', 'delivery-reports', 'delivery-report', 'delivery-auto-settings']) {
+        void qc.invalidateQueries({ queryKey: [key] })
+      }
     },
     onError: (e) => {
       setConfirmPreview(null)
@@ -1073,7 +1077,7 @@ function SendCard({
         </Btn>
       </div>
       {autoDraft && !directSendable && (
-        <p className="dlv-hint">초안은 승인하면 발송 예정 시각에 자동으로 갑니다. 지금 보내기는 기한이 지난 초안과 직접 올린 보고서에만 쓸 수 있습니다.</p>
+        <p className="dlv-hint">버렸거나 다시 만들었거나, 이미 보냈거나 보내다 실패한 초안은 직접 보낼 수 없습니다. 받지 못한 사람은 발송 기록의 다시 보내기로 보냅니다.</p>
       )}
       {running ? (
         <div className="dlv-progress" role="status">
@@ -1100,6 +1104,7 @@ function SendCard({
           reportTitle={report.title}
           preview={confirmPreview}
           countNote="켜진 사람만"
+          note={report.origin === 'auto' && report.review_status === 'pending' ? '보내면 이 초안을 승인한 것으로 기록됩니다.' : undefined}
           pending={send.isPending}
           onClose={() => setConfirmPreview(null)}
           onConfirm={() => send.mutate(confirmPreview.digest)}
@@ -1146,6 +1151,7 @@ function SendConfirm({
   reportTitle,
   preview,
   countNote,
+  note,
   pending,
   onClose,
   onConfirm,
@@ -1154,6 +1160,7 @@ function SendConfirm({
   reportTitle: string
   preview: SendPreview
   countNote: string
+  note?: string
   pending: boolean
   onClose: () => void
   onConfirm: () => void
@@ -1183,6 +1190,7 @@ function SendConfirm({
         <dt>첨부</dt>
         <dd>{preview.attachment.filename}</dd>
       </dl>
+      {note && <p className="dlv-hint dlv-strong">{note}</p>}
       <p className="dlv-hint">보낸 메일은 되돌릴 수 없습니다. 한 사람씩 따로 보내므로 서로의 주소는 보이지 않습니다.</p>
     </Modal>
   )
