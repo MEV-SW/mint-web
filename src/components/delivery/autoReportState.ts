@@ -126,3 +126,9 @@ export function sendTimePassed(sendDay: number, sendTime: string, now = new Date
   const current = k.getUTCDate() * 1440 + k.getUTCHours() * 60 + k.getUTCMinutes()
   return current >= sendDay * 1440 + minutes
 }
+
+/** mint-server#244: an auto draft can be sent by hand when it is expired, or pending/approved and not sent yet. */
+export function autoDirectSendable(report: DeliveryReport): boolean {
+  if (report.review_status === 'expired') return true
+  return (report.review_status === 'pending' || report.review_status === 'approved') && report.send_status === 'draft'
+}

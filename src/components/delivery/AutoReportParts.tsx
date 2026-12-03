@@ -60,6 +60,7 @@ export function ReviewCard({
   scheduledFor,
   onSendNow,
   onSelectReport,
+  schedulerOff = false,
 }: {
   report: DeliveryReport | null
   generation: Generation | null
@@ -67,6 +68,8 @@ export function ReviewCard({
   activeRecipients: number
   scheduledFor: string | null
   onSendNow: () => void
+  /** mint-server#244: the server's AUTO_REPORT_ENABLED is off, so nothing goes out at the scheduled time. */
+  schedulerOff?: boolean
   onSelectReport: (id: string) => void
 }) {
   const toast = useToast()
@@ -148,8 +151,14 @@ export function ReviewCard({
         {state === 'expired' && <Row label="결과">{report?.reviewed_note === '발송 시각까지 승인되지 않음' ? '승인하지 않아 보내지 않음' : `보내지 않음 (${report?.reviewed_note ?? ''})`}</Row>}
       </dl>
       <div className="dlv-review-note">
-        {state === 'pending' && <p>발송 예정 시각까지 승인하지 않으면 보내지 않습니다.</p>}
-        {state === 'approved' && <p>정한 시각에 자동으로 보냅니다. 보내지 않으려면 초안을 버리거나 자동 발송을 끄세요.</p>}
+        {schedulerOff && (state === 'pending' || state === 'approved') ? (
+          <p className="dlv-error">자동 발송이 꺼져 있어 정한 시각에 보내지 않습니다. 지금 보내기로 보내세요. 승인만 해서는 메일이 나가지 않습니다.</p>
+        ) : (
+          <>
+            {state === 'pending' && <p>발송 예정 시각까지 승인하지 않으면 보내지 않습니다.</p>}
+            {state === 'approved' && <p>정한 시각에 자동으로 보냅니다. 보내지 않으려면 초안을 버리거나 자동 발송을 끄세요.</p>}
+          </>
+        )}
         {state === 'expired' && <p>발송 시각까지 승인하지 않아 보내지 않았습니다. 내용을 확인한 뒤 지금 보내기로 직접 보낼 수 있습니다.</p>}
         {state === 'rejected' && <p>버린 초안입니다. 이 분야는 이번 달 자동으로 보내지 않습니다.</p>}
         {state === 'superseded' && <p>다시 만들어 새 초안으로 바뀌었습니다.</p>}
@@ -223,7 +232,12 @@ export function ReviewCard({
             <Btn variant="outline" disabled={state === 'generating'} onClick={() => setDialog('reject')}>
               버리기…
             </Btn>
-            <Btn variant="primary" className="dlv-push" disabled={state === 'generating' || !preview.data} onClick={() => setDialog('approve')}>
+            {state === 'pending' && (
+              <Btn variant="outline" className="dlv-push" disabled={!preview.data || report?.send_status !== 'draft'} onClick={onSendNow}>
+                지금 보내기…
+              </Btn>
+            )}
+            <Btn variant="primary" className={state === 'pending' ? undefined : 'dlv-push'} disabled={state === 'generating' || !preview.data} onClick={() => setDialog('approve')}>
               승인
             </Btn>
           </>
@@ -241,6 +255,11 @@ export function ReviewCard({
             <Btn variant="outline" className="dlv-push" onClick={() => setDialog('reject')}>
               버리기…
             </Btn>
+            {report?.send_status === 'draft' && (
+              <Btn variant="primary" onClick={onSendNow}>
+                지금 보내기…
+              </Btn>
+            )}
           </>
         )}
         {state === 'expired' && (
@@ -289,7 +308,11 @@ export function ReviewCard({
             <dt>첨부</dt>
             <dd>{preview.data.attachment.filename}</dd>
           </dl>
-          <p className="dlv-hint">승인하면 발송 예정 시각에 자동으로 보냅니다. 승인 뒤 보내지 않으려면 초안을 버리거나 자동 발송을 끄세요.</p>
+          {schedulerOff ? (
+            <p className="dlv-error">자동 발송이 꺼져 있어 승인해도 정한 시각에 보내지 않습니다. 보내려면 승인 대신 지금 보내기를 쓰세요(보내면 승인으로 기록됩니다).</p>
+          ) : (
+            <p className="dlv-hint">승인하면 발송 예정 시각에 자동으로 보냅니다. 승인 뒤 보내지 않으려면 초안을 버리거나 자동 발송을 끄세요.</p>
+          )}
         </Modal>
       )}
       {dialog === 'reject' && report && (
