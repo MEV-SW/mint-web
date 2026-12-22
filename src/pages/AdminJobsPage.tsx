@@ -22,6 +22,7 @@ import { COMMUNITY_SOURCE_TYPES } from '../types/source'
 import { apiErrorDetail } from '../utils/apiError'
 import { formatDateTime, formatShortDateTime } from '../utils/date'
 import { isActiveJobStatus, jobProgressSummary, pickPrimaryActiveJob } from '../utils/jobProgress'
+import { SERVER_SCHEDULE } from '../constants/serverSchedule'
 
 const LOG_LIMIT = 50
 const SKELETON_DELAY_MS = 300
@@ -142,7 +143,7 @@ export function AdminJobsPage() {
               <div className="sources-op-card-text">
                 <h3 className="sources-op-card-title">일일 수집 시퀀스</h3>
                 <p className="sources-op-card-desc">
-                  매일 05:30~08:10(KST) 자동 · 정리 → 전체 수집 → AI 발견 → 커뮤니티 탐문 → 리포트 (Slack 제외)
+                  매일 {SERVER_SCHEDULE.cleanup}~{SERVER_SCHEDULE.personalReports}(KST) 자동 · 정리 → 전체 수집 → AI 발견 → 커뮤니티 탐문 → 리포트 (Slack 제외)
                 </p>
               </div>
             </div>
@@ -199,7 +200,7 @@ export function AdminJobsPage() {
               <div className="sources-op-card-text">
                 <h3 className="sources-op-card-title">{DISCOVERY_PIPELINE_LABEL}</h3>
                 <p className="sources-op-card-desc">
-                  신뢰 소스 전체 크롤링 · {DISCOVERY_BOARD_LABEL} 후보 수집 · 매일 06:00(KST)
+                  신뢰 소스 전체 크롤링 · {DISCOVERY_BOARD_LABEL} 후보 수집 · 매일 {SERVER_SCHEDULE.discovery}(KST)
                 </p>
               </div>
             </div>
@@ -233,7 +234,7 @@ export function AdminJobsPage() {
               <div className="sources-op-card-text">
                 <h3 className="sources-op-card-title">커뮤니티 탐문</h3>
                 <p className="sources-op-card-desc">
-                  국내 포럼·커뮤니티 소스 {communityCount}개 · 탐문 데스크 전용 · 매일 06:30(KST)
+                  국내 포럼·커뮤니티 소스 {communityCount}개 · 탐문 데스크 전용 · 매일 {SERVER_SCHEDULE.community}(KST)
                 </p>
               </div>
             </div>
@@ -266,7 +267,7 @@ export function AdminJobsPage() {
               </div>
               <div className="sources-op-card-text">
                 <h3 className="sources-op-card-title">탐문 후보 삭제 기한</h3>
-                <p className="sources-op-card-desc">검토 대기 {retentionDays}일 경과 시 05:30(KST) 자동 삭제</p>
+                <p className="sources-op-card-desc">검토 대기 {retentionDays}일 경과 시 {SERVER_SCHEDULE.cleanup}(KST) 자동 삭제</p>
               </div>
             </div>
             <div className="sources-op-card-controls">

@@ -22,6 +22,7 @@ import { useConfirm } from '../common/useConfirm'
 import { WeeklyEditsPanel } from './WeeklyEditsPanel'
 import { WeeklyReportEditor } from './WeeklyReportEditor'
 import { WeeklyReportPaper } from './WeeklyReportPaper'
+import { SERVER_SCHEDULE } from '../../constants/serverSchedule'
 
 // Handoff §3–4: rail at 1200+, a week bar above the body at 768–1199, sticky week bar below 768.
 const MOBILE_QUERY = '(max-width: 767px)'
@@ -379,7 +380,7 @@ export function WeeklyReportView({ editions, viewSwitch }: { editions: Edition[]
     paper = (
       <div className="wk-state">
         <p className="wk-state-title">아직 이 분야의 주간 리포트가 없습니다.</p>
-        <p>매주 월요일 09:00에 지난주 리포트가 만들어집니다.</p>
+        <p>매주 월요일 {SERVER_SCHEDULE.weeklyReport}에 지난주 리포트가 만들어집니다.</p>
         {isAdmin && (
           <button
             type="button"
