@@ -5249,7 +5249,10 @@ a.report-cal-entry:hover strong {
   }
   /* Short names: cap the name column; the action column takes the rest (right-aligned). */
   .category-col-name {
-    width: 32%;
+    width: 26%;
+  }
+  .category-col-edition {
+    width: 136px;
   }
   .category-col-order,
   .category-col-status {

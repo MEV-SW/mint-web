@@ -2,6 +2,21 @@ import type { Keyword, NewsCategory } from '../types/personalization'
 
 const GENERAL_NAMES = new Set(['general', '일반'])
 const COMMUNITY_RE = /커뮤니티/
+export const BID_CATEGORY = '입찰/조달'
+export const COMMUNITY_CATEGORY = '커뮤니티/현장'
+export const ETC_CATEGORY = '기타'
+// mint-server#249: shared by every edition. Matched by name, not by an empty edition_id: before the
+// server update other categories have no edition either, and 기타 still belongs to one edition.
+const COMMON_NAMES = new Set([BID_CATEGORY, COMMUNITY_CATEGORY, ETC_CATEGORY])
+
+export function isCommonCategoryName(name: string | null | undefined): boolean {
+  return COMMON_NAMES.has((name ?? '').trim())
+}
+
+/** Whether an article or source of this edition may carry the category. */
+export function categoryInEdition(category: NewsCategory, editionId: string): boolean {
+  return category.edition_id === editionId || isCommonCategoryName(category.name)
+}
 
 export function isGeneralCategoryName(name: string | null | undefined): boolean {
   const n = (name ?? '').trim()
@@ -24,7 +39,7 @@ export function visibleNewsCategories(
   return categories.filter((item) => {
     if (isHiddenNewsCategory(item)) return false
     if (!editionId) return true
-    return item.edition_id === editionId
+    return categoryInEdition(item, editionId)
   })
 }
 
