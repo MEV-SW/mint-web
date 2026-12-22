@@ -293,7 +293,12 @@ export function WebhookPanel({ tabs }: { tabs: ReactNode }) {
           </div>
           <div className="field">
             <label id="webhook-purpose-label">용도</label>
-            <div className="seg webhook-purpose-seg" role="radiogroup" aria-labelledby="webhook-purpose-label">
+            <div
+              className="seg webhook-purpose-seg"
+              role="radiogroup"
+              aria-labelledby="webhook-purpose-label"
+              aria-describedby={purpose === 'urgent' ? 'webhook-urgent-hint' : undefined}
+            >
               {PURPOSE_OPTIONS.map((item) => (
                 <button
                   key={item.value}
@@ -310,6 +315,11 @@ export function WebhookPanel({ tabs }: { tabs: ReactNode }) {
                 </button>
               ))}
             </div>
+            {purpose === 'urgent' && (
+              <p id="webhook-urgent-hint" className="webhook-hint">
+                작업 실패와 서버 이상을 이 채널로 보냅니다.
+              </p>
+            )}
           </div>
           {formError && (
             <p className="source-form-field-error" role="alert">
