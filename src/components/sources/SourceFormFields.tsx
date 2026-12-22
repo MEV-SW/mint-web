@@ -1,13 +1,21 @@
+import { useQuery } from '@tanstack/react-query'
+import { listCategories } from '../../api/personalizationApi'
 import type { SourceCreate, TrustLevel } from '../../types/source'
 import type { Edition } from '../../types/edition'
 import {
   COMMUNITY_SOURCE_TYPES,
-  SOURCE_CATEGORIES,
   TRUST_SCORE_DEFAULTS,
   sourceEditionIds,
   withEditionIds,
 } from '../../types/source'
 import { SERVER_SCHEDULE } from '../../constants/serverSchedule'
+import {
+  BID_CATEGORY,
+  COMMUNITY_CATEGORY,
+  ETC_CATEGORY,
+  categoryInEdition,
+  isCommonCategoryName,
+} from '../../utils/newsTaxonomy'
 
 export type SourceFormMode = 'official' | 'community'
 
@@ -17,7 +25,6 @@ const BID_API_EXAMPLES = [
   { label: '물품', url: `${BID_API_BASE}/getBidPblancListInfoThngPPSSrch?bidNtceNm=충전,전기차,자율주행` },
   { label: '용역', url: `${BID_API_BASE}/getBidPblancListInfoServcPPSSrch?bidNtceNm=충전,전기차,자율주행` },
 ]
-const BID_CATEGORY = '입찰/조달'
 
 const ALL_SOURCE_TYPES: { value: SourceCreate['source_type']; label: string }[] = [
   { value: 'rss', label: 'RSS' },
@@ -57,8 +64,35 @@ export function SourceFormFields({
 }: SourceFormFieldsProps) {
   const isCommunity = mode === 'community'
   const sourceTypes = isCommunity ? COMMUNITY_ONLY_TYPES : OFFICIAL_SOURCE_TYPES
-  const officialCategories = SOURCE_CATEGORIES.filter((c) => c !== '커뮤니티/현장')
-  const categories = isCommunity ? (['커뮤니티/현장'] as const) : officialCategories
+  const { data: allCategories } = useQuery({ queryKey: ['categories'], queryFn: listCategories })
+  // mint-server#249: the representative topic's own categories first, then the common ones.
+  const categories = officialCategoryNames(form.edition_id)
+  const currentCategory = form.category || ETC_CATEGORY
+
+  function officialCategoryNames(editionId: string): string[] {
+    const usable = (allCategories ?? []).filter(
+      (c) => c.is_active !== false && c.name !== COMMUNITY_CATEGORY && categoryInEdition(c, editionId),
+    )
+    return [
+      ...usable.filter((c) => !isCommonCategoryName(c.name)),
+      ...usable.filter((c) => isCommonCategoryName(c.name)),
+    ].map((c) => c.name)
+  }
+
+  function setEditions(editionIds: string[]) {
+    const next = withEditionIds(form, editionIds)
+    // Another representative topic has another list: a name it lacks goes to 기타, where the user sees it.
+    if (
+      !isCommunity &&
+      allCategories &&
+      next.edition_id &&
+      next.edition_id !== form.edition_id &&
+      !officialCategoryNames(next.edition_id).includes(currentCategory)
+    ) {
+      next.category = ETC_CATEGORY
+    }
+    onChange(next)
+  }
 
   function setTrust(level: TrustLevel) {
     if (isCommunity) return
@@ -78,7 +112,7 @@ export function SourceFormFields({
         trust_level: 'low',
         reliability_score: TRUST_SCORE_DEFAULTS.low,
         auto_publish: false,
-        category: '커뮤니티/현장',
+        category: COMMUNITY_CATEGORY,
         is_active: sourceType === 'reddit' ? false : form.is_active,
       })
       return
@@ -88,7 +122,7 @@ export function SourceFormFields({
       onChange({ ...form, source_type: sourceType, category: BID_CATEGORY })
       return
     }
-    const category = form.category === BID_CATEGORY ? '정책/규제' : form.category
+    const category = form.category === BID_CATEGORY ? (categories[0] ?? ETC_CATEGORY) : form.category
     onChange({ ...form, source_type: sourceType, category })
   }
 
@@ -169,15 +203,23 @@ export function SourceFormFields({
           <label>카테고리</label>
           <select
             className="input"
-            value={isCommunity ? '커뮤니티/현장' : form.category || 'general'}
+            value={isCommunity ? COMMUNITY_CATEGORY : currentCategory}
             disabled={isCommunity}
             onChange={(e) => onChange({ ...form, category: e.target.value })}
           >
-            {categories.map((c) => (
-              <option key={c} value={c}>
-                {c === 'general' ? '일반' : c}
+            {isCommunity && <option value={COMMUNITY_CATEGORY}>{COMMUNITY_CATEGORY}</option>}
+            {/* A value saved before the fixed list stays visible until someone changes it. */}
+            {!isCommunity && !categories.includes(currentCategory) && (
+              <option value={currentCategory}>
+                {allCategories ? `${currentCategory} (목록에 없음)` : currentCategory}
               </option>
-            ))}
+            )}
+            {!isCommunity &&
+              categories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
           </select>
         </div>
       </div>
@@ -286,13 +328,10 @@ export function SourceFormFields({
                   type="checkbox"
                   checked={checked}
                   onChange={(event) =>
-                    onChange(
-                      withEditionIds(
-                        form,
-                        event.target.checked
-                          ? [...selected, edition.id]
-                          : selected.filter((id) => id !== edition.id),
-                      ),
+                    setEditions(
+                      event.target.checked
+                        ? [...selected, edition.id]
+                        : selected.filter((id) => id !== edition.id),
                     )
                   }
                 />

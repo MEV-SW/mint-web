@@ -13,7 +13,11 @@ export async function listCategories(): Promise<NewsCategory[]> {
   return data
 }
 
-export async function createCategory(payload: { name: string; sort_order?: number }): Promise<NewsCategory> {
+export async function createCategory(payload: {
+  name: string
+  edition_id: string
+  sort_order?: number
+}): Promise<NewsCategory> {
   const { data } = await apiClient.post<NewsCategory>('/api/v1/categories', payload)
   return data
 }

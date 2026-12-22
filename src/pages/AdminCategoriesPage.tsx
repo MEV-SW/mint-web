@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { listEditions } from '../api/editionApi'
 import {
   createCategory,
   deleteCategory,
@@ -15,19 +16,21 @@ import { useToast } from '../components/common/Toast'
 import { useConfirm } from '../components/common/useConfirm'
 import { usePermissions } from '../hooks/usePermissions'
 import { apiErrorDetail } from '../utils/apiError'
+import { isCommonCategoryName } from '../utils/newsTaxonomy'
 import type { NewsCategory } from '../types/personalization'
 import type { SourceSuggestionCandidate } from '../types/source'
 import { sourceTypeLabel } from '../types/source'
 
 interface CategoryForm {
   name: string
+  edition_id: string
   sort_order: number
 }
 
-const emptyForm: CategoryForm = { name: '', sort_order: 0 }
+const emptyForm: CategoryForm = { name: '', edition_id: '', sort_order: 0 }
 
 function formFor(category: NewsCategory): CategoryForm {
-  return { name: category.name, sort_order: category.sort_order }
+  return { name: category.name, edition_id: category.edition_id ?? '', sort_order: category.sort_order }
 }
 
 export function AdminCategoriesPage() {
@@ -50,6 +53,17 @@ export function AdminCategoriesPage() {
     queryFn: listSources,
   })
 
+  const { data: editions = [] } = useQuery({
+    queryKey: ['editions', 'all'],
+    queryFn: () => listEditions(false),
+  })
+
+  // mint-server#249: the common three are found by name in server code, so only their order can change.
+  function editionLabel(category: NewsCategory): string {
+    if (isCommonCategoryName(category.name)) return '공통'
+    return editions.find((edition) => edition.id === category.edition_id)?.name ?? '—'
+  }
+
   const sourceCountByCategory = new Map<string, number>()
   for (const source of sources) {
     if (!source.is_active || !source.category_id) continue
@@ -57,7 +71,8 @@ export function AdminCategoriesPage() {
   }
 
   const create = useMutation({
-    mutationFn: () => createCategory({ name: form.name.trim(), sort_order: form.sort_order }),
+    mutationFn: () =>
+      createCategory({ name: form.name.trim(), edition_id: form.edition_id, sort_order: form.sort_order }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['categories'] })
       setShowAdd(false)
@@ -142,7 +157,15 @@ export function AdminCategoriesPage() {
   }
 
   async function confirmDeactivate(category: NewsCategory) {
-    if (!(await confirm({ title: `"${category.name}" 카테고리를 비활성화할까요?`, confirmLabel: '비활성화', danger: true }))) return
+    const ok = await confirm({
+      title: `"${category.name}" 카테고리를 비활성화할까요?`,
+      body: category.post_count
+        ? `이 카테고리를 쓰는 기사 ${category.post_count.toLocaleString('ko-KR')}건은 그대로 둡니다.`
+        : undefined,
+      confirmLabel: '비활성화',
+      danger: true,
+    })
+    if (!ok) return
     deactivate.mutate(category.id)
   }
 
@@ -152,7 +175,8 @@ export function AdminCategoriesPage() {
     reactivate.mutate(category.id)
   }
 
-  const canSave = Boolean(form.name.trim())
+  const editingCommon = editing != null && isCommonCategoryName(editing.name)
+  const canSave = Boolean(form.name.trim() && (editing || form.edition_id))
 
   return (
     <PageShell
@@ -173,6 +197,7 @@ export function AdminCategoriesPage() {
           <thead>
             <tr>
               <th className="category-col-name">이름</th>
+              <th className="category-col-edition">분야</th>
               <th className="num category-col-order">정렬순서</th>
               <th className="category-col-status">상태</th>
               <th
@@ -187,12 +212,12 @@ export function AdminCategoriesPage() {
           <tbody>
             {isLoading && (
               <tr>
-                <td colSpan={5}>로딩 중…</td>
+                <td colSpan={6}>로딩 중…</td>
               </tr>
             )}
             {!isLoading && categories.length === 0 && (
               <tr>
-                <td colSpan={5} className="sources-empty-cell">
+                <td colSpan={6} className="sources-empty-cell">
                   아직 만든 카테고리가 없습니다. "카테고리 추가"로 시작하세요.
                 </td>
               </tr>
@@ -202,6 +227,7 @@ export function AdminCategoriesPage() {
               return (
                 <tr key={category.id} className={inactive ? 'is-inactive' : undefined}>
                   <td className="category-name" title={category.name}>{category.name}</td>
+                  <td data-label="분야">{editionLabel(category)}</td>
                   <td className="num" data-label="정렬순서">{inactive ? '—' : category.sort_order}</td>
                   <td data-label="상태">
                     <span className={`badge ${inactive ? 'badge-unknown' : 'badge-mint'}`}>{inactive ? '비활성' : '활성'}</span>
@@ -218,20 +244,26 @@ export function AdminCategoriesPage() {
                         label={`${category.name} 메뉴`}
                         items={[
                           { key: 'edit', label: '수정', onClick: () => openEdit(category) },
-                          inactive
-                            ? {
-                                key: 'activate',
-                                label: '활성화',
-                                disabled: reactivate.isPending,
-                                onClick: () => void confirmReactivate(category),
-                              }
-                            : {
-                                key: 'deactivate',
-                                label: '비활성화',
-                                danger: true,
-                                disabled: deactivate.isPending,
-                                onClick: () => void confirmDeactivate(category),
-                              },
+                          ...(inactive
+                            ? [
+                                {
+                                  key: 'activate',
+                                  label: '활성화',
+                                  disabled: reactivate.isPending,
+                                  onClick: () => void confirmReactivate(category),
+                                },
+                              ]
+                            : isCommonCategoryName(category.name)
+                              ? []
+                              : [
+                                  {
+                                    key: 'deactivate',
+                                    label: '비활성화',
+                                    danger: true,
+                                    disabled: deactivate.isPending,
+                                    onClick: () => void confirmDeactivate(category),
+                                  },
+                                ]),
                         ]}
                       />
                     )}
@@ -269,8 +301,32 @@ export function AdminCategoriesPage() {
               className="input"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
+              disabled={editingCommon}
               autoFocus
             />
+            {editingCommon && (
+              <p className="source-form-field-note">공통 카테고리는 이름을 바꿀 수 없습니다.</p>
+            )}
+          </div>
+          <div className="field">
+            <label htmlFor="category-edition">분야</label>
+            {editing ? (
+              <input id="category-edition" className="input" value={editionLabel(editing)} disabled />
+            ) : (
+              <select
+                id="category-edition"
+                className="input"
+                value={form.edition_id}
+                onChange={(e) => setForm({ ...form, edition_id: e.target.value })}
+              >
+                <option value="">분야를 선택하세요</option>
+                {editions.map((edition) => (
+                  <option key={edition.id} value={edition.id}>
+                    {edition.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
           <div className="field">
             <label htmlFor="category-sort">정렬순서</label>

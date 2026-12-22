@@ -78,16 +78,6 @@ export function withEditionIds(form: SourceCreate, editionIds: string[]): Source
   return { ...form, edition_id: editionId, edition_ids: editionIds }
 }
 
-export const SOURCE_CATEGORIES = [
-  '정책/규제',
-  '시장',
-  '기술',
-  '경쟁사',
-  '입찰/조달',
-  '커뮤니티/현장',
-  'general',
-] as const
-
 export const COMMUNITY_SOURCE_TYPES: SourceType[] = ['reddit', 'community_forum']
 
 /** Short type labels for source lists (server types the web union lacks are listed too). */
