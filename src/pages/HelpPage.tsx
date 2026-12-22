@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Icon } from '../components/common/Icon'
 import { PageShell } from '../components/layout/PageShell'
+import { SERVER_SCHEDULE } from '../constants/serverSchedule'
 
 const FLOW = [
   { step: '1', title: '분야 선택', desc: '처음 접속하면 전기차·충전, 자율주행 등 볼 지면을 직접 고릅니다.', to: '/' },
@@ -71,7 +72,7 @@ const FAQ = [
   },
   {
     q: '자동 수집·리포트 스케줄은?',
-    a: `서버에 Celery worker·beat가 실행 중이면 매일 05:30 미승인 AI 발견 후보 정리, 06:00 AI 발견 수집, 08:00 조직 데일리 리포트가 자동 실행됩니다.`,
+    a: `서버에 Celery worker·beat가 실행 중이면 매일 ${SERVER_SCHEDULE.cleanup} 미승인 AI 발견 후보 정리, ${SERVER_SCHEDULE.crawlAll} 전체 소스 수집, ${SERVER_SCHEDULE.discovery} AI 발견 수집, ${SERVER_SCHEDULE.community} 커뮤니티 탐문, ${SERVER_SCHEDULE.dailyReport} 조직 데일리 리포트가 자동 실행됩니다.`,
   },
   {
     q: '홈에 지면이 안 보여요.',

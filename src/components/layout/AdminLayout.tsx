@@ -16,8 +16,9 @@ import {
   visibleAdminNav,
   type NavItem,
 } from './navItems'
+import { SERVER_SCHEDULE } from '../../constants/serverSchedule'
 
-const PIPELINE_SCHEDULE = '매일 06:00·06:30'
+const PIPELINE_SCHEDULE = `매일 ${SERVER_SCHEDULE.crawlAll}·${SERVER_SCHEDULE.discovery}·${SERVER_SCHEDULE.community}`
 const RECENT_FAILURE_MS = 24 * 60 * 60 * 1000
 
 type PipelineState = { tone: 'ok' | 'info' | 'err'; text: string }

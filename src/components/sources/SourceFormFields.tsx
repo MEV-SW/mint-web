@@ -7,6 +7,7 @@ import {
   sourceEditionIds,
   withEditionIds,
 } from '../../types/source'
+import { SERVER_SCHEDULE } from '../../constants/serverSchedule'
 
 export type SourceFormMode = 'official' | 'community'
 
@@ -248,8 +249,8 @@ export function SourceFormFields({
         <label>자동 수집 일정</label>
         <p className="source-form-field-note">
           {isCommunity
-            ? '커뮤니티 탐문은 매일 06:30(KST)에 돌아갑니다. 주기를 바꿀 수 없으며, 지금 돌리려면 소스 화면의 「지금 실행」을 쓰세요.'
-            : '탐문 파이프라인은 매일 06:00(KST)에 돌아갑니다. 주기를 바꿀 수 없으며, 지금 돌리려면 소스 화면의 「지금 실행」을 쓰세요.'}
+            ? `커뮤니티 탐문은 매일 ${SERVER_SCHEDULE.community}(KST)에 돌아갑니다. 주기를 바꿀 수 없으며, 지금 돌리려면 소스 화면의 「지금 실행」을 쓰세요.`
+            : `탐문 파이프라인은 매일 ${SERVER_SCHEDULE.discovery}(KST)에 돌아갑니다. 주기를 바꿀 수 없으며, 지금 돌리려면 소스 화면의 「지금 실행」을 쓰세요.`}
         </p>
       </div>
 
